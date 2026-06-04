@@ -1,0 +1,31 @@
+[project]
+name = "cryosnaail"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "eshilt2", email = "elizaveta.shiltseva@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "cryoet-alignment>=0.1.2",
+    "imodmodel>=0.1.0",
+    "matplotlib>=3.10.9",
+    "mrcfile>=1.5.4",
+    "numpy>=2.4.6",
+    "pandas>=3.0.3",
+    "pyqt5>=5.15.11",
+    "scikit-image>=0.26.0",
+    "scipy>=1.17.1",
+    "seaborn>=0.13.2",
+    "starfile>=0.5.13",
+    "torch>=2.12.0",
+    "torch-affine-utils>=0.5.0",
+]
+
+[project.scripts]
+cryosnaail = "cryosnaail:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
