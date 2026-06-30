@@ -1,0 +1,241 @@
+from magicgui import magicgui
+from magicgui.widgets import Label
+from skimage.feature import peak_local_max
+import napari
+from napari.layers import Image
+import numpy as np
+import mrcfile
+from cryosnaail._make_IMOD_model import make_tomo_IMOD_model
+from napari.utils.geometry import clamp_point_to_bounding_box
+import os
+
+def load_previous_session(outdir):
+    metadata_path = f"{outdir}/napari_selected_metadata.npy"
+
+    if not os.path.exists(metadata_path):
+        return None
+
+    try:
+        metadata = np.load(metadata_path, allow_pickle=True).item()
+        print(f"Loaded previous metadata from {metadata_path}")
+        return metadata
+    except Exception as e:
+        print(f"Could not load metadata: {e}")
+        return None
+    
+def adj_rel_threshold(tomo,             # np.array : mrcfile numpy array of tomogram
+                      outdir,           # str      : path to output directory
+                      aunp_size = 3,    # int      : diameter of aunp in pixels, determines how far apart dark voxels must be
+                      center = None,    # tuple    : (x,y,z) coordinates of synaptic cleft center
+                      radius = None,    # int      : radius of search around center (in pixels)
+                        ):
+
+
+
+    previous = load_previous_session(outdir)
+
+    if previous is not None:
+        if center is None:
+            center = previous.get("center")
+            #center = (center[2], center[1], center[0])
+            center = tuple(center)
+
+        if radius is None:
+            radius = previous.get("radius")
+
+        loaded_rel_thresh = previous.get("rel_threshold")
+    else:
+        loaded_rel_thresh = 0.8
+
+    
+    @magicgui(
+        auto_call=True,
+        rel_threshold={
+            "widget_type": "FloatSlider",
+            "min": 0,
+            "max": 1,
+            "step": 0.01,
+        },
+    )
+    def aunp_picker(
+        viewer: "napari.Viewer",
+        tomo: Image,
+        rel_threshold: float = loaded_rel_thresh,
+        radius=radius,
+        
+    ):
+        # if loaded_rel_thresh != None:
+        #     rel_threshold = loaded_rel_thresh
+
+        count_label = Label(value="AuNPs: 0")
+        invert_tomo = tomo.data * -1
+
+        center_layer = viewer.layers["Center"]
+        center = center_layer.data[0].astype(int)
+        z0, y0, x0 = center
+        r = radius
+
+        zmin, zmax = z0 - r, z0 + r
+        ymin, ymax = y0 - r, y0 + r
+        xmin, xmax = x0 - r, x0 + r
+
+        inv_crop_tomo = invert_tomo[zmin:zmax,ymin:ymax,xmin:xmax]
+        peaks = peak_local_max(
+            inv_crop_tomo,
+            min_distance=3,
+            threshold_rel=rel_threshold
+        )
+
+        peaks = peaks[:, [0, 1, 2]]
+        peaks[:, 0] += zmin
+        peaks[:, 1] += ymin
+        peaks[:, 2] += xmin
+        if "AuNPs" in viewer.layers:
+            viewer.layers["AuNPs"].data = peaks
+        else:
+            viewer.add_points(
+                peaks,
+                name="AuNPs",
+                size=aunp_size,
+                face_color="red",
+            )
+
+        n = len(peaks)
+        count_label.value = f"AuNPs: {n}"
+
+    @magicgui(call_button="Save picks")
+    def save_picks(viewer: "napari.Viewer"):
+        coords = viewer.layers["AuNPs"].data
+        manual_coords = viewer.layers["Manually Selected"].data
+        coords_all = np.concatenate((coords, manual_coords), axis = 0)
+        tmp = coords_all[:, 0].copy()
+        coords_all[:, 0] = coords_all[:, 2]
+        coords_all[:, 2] = tmp    
+        make_tomo_IMOD_model(coords_all,f"{outdir}/napari_selected")
+
+        print(f"Saved {len(coords_all)} points")
+
+        # number of points
+        n_au = len(coords)
+        n_manual = len(manual_coords)
+        n_total = len(coords_all)
+
+        metadata = {
+            "center": viewer.layers["Center"].data[0],
+            "radius": aunp_picker.radius.value,
+            "rel_threshold": aunp_picker.rel_threshold.value,
+            "manual_picks": manual_coords,
+            "n_au_np": int(n_au),
+            "n_manual": int(n_manual),
+            "n_total": int(n_total),
+        }
+
+        # write metadata file
+        metadata_path = f"{outdir}/napari_selected_metadata.npy"
+        np.save(metadata_path, metadata, allow_pickle=True)
+
+    viewer = napari.Viewer()
+    tomo_layer = viewer.add_image(tomo, name="tomogram", rendering="minip")
+    if center == None:
+        viewer.add_points(
+        [[tomo.data.shape[0]/2, tomo.data.shape[1]/2, tomo.data.shape[2]/2]], 
+        name="Center",
+        size=10,
+        face_color="yellow",
+        symbol="o",
+        )
+    else:
+        center = [center]
+        viewer.add_points(
+        center, 
+        name="Center",
+        size=10,
+        face_color="yellow",
+        symbol="o",
+        )
+
+    viewer.dims.ndisplay = 3
+    viewer.window.add_dock_widget(save_picks, area="right")
+
+    widget = viewer.window.add_dock_widget(
+        aunp_picker,
+        area="right",
+    )
+                
+    m = False
+    monomer_layer = viewer.add_points(name="Manually Selected", ndim=3,face_color='blue',size=2)
+    monomer_layer.blending = 'translucent_no_depth'
+    monomer_layer.edge_color = 'blue'
+    if previous is not None:
+        manual_picks = previous.get("manual_picks")
+
+        if manual_picks is not None and len(manual_picks) > 0:
+            monomer_layer.data = np.asarray(manual_picks)
+            print(f"Restored {len(manual_picks)} manual picks")
+
+    @viewer.bind_key('m')
+    def toggle_monomer(event):
+        nonlocal m
+        m = True
+        yield
+        m = False
+
+    @viewer.mouse_drag_callbacks.append
+    def add_point(viewer, event):
+        nonlocal m
+        if not m:
+            return
+
+        # Check if tomo_layer is selected
+        # if viewer.layers.selection.active is tomo_layer:
+        #     print("Picking in Bin4")
+        active_layer = tomo_layer
+
+
+        start_point, end_point = active_layer.get_ray_intersections(
+            position=event.position,
+            view_direction=event.view_direction,
+            dims_displayed=event.dims_displayed,
+            world=True
+        )
+        sample_ray = end_point - start_point
+        length_sample_vector = np.linalg.norm(sample_ray)
+        n_points = int(2 * length_sample_vector)
+        sample_points = np.linspace(
+            start_point, end_point, n_points, endpoint=True
+        )
+        im_slice = active_layer._slice.image.raw
+        print(f"Adding pick at {event.position}, closest point is {start_point}, end point is {end_point}")
+        bounding_box = active_layer._display_bounding_box_at_level(
+            viewer.dims.displayed, active_layer.data_level
+        )
+        # the display bounding box is returned as a closed interval
+        # (i.e. the endpoint is included) by the method, but we need
+        # open intervals in the code that follows, so we add 1.
+        bounding_box[:, 1] += 1
+
+        clamped = clamp_point_to_bounding_box(
+            sample_points,
+            bounding_box,
+        ).astype(int)
+        values = im_slice[tuple(clamped.T)]
+        min_index = np.argmin(values)
+        event_position = clamped[min_index]
+        if m:
+            viewer.layers["Manually Selected"].add([event_position])
+            viewer.layers["Manually Selected"].selected_data = {}
+
+    def trigger(_):
+        aunp_picker()
+    viewer.layers["Center"].events.data.connect(trigger)
+    napari.run()
+
+    return 
+
+    
+
+if __name__ == '__main__':
+    with mrcfile.open("/groups/liza/temp_for_transfer/potential_tomos_for_pub/20230509_CryoProDexSucB_95/patch_tracking/20230509_CryoProDexSucB_95_full_rec_BP_3DCTF_BIN4.mrc") as mrc:
+        tomo = mrc.data
+    meta_data = adj_rel_threshold(tomo, '/nrs/liza/cathy_tomos/ddw/imod_alignments/test/test_cryosnaail_package/', 3)
+    print('')

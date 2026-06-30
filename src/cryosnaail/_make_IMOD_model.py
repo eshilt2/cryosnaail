@@ -42,4 +42,5 @@ def make_tomo_IMOD_model(
     df['object_id'] = 0
     df['contour_id'] = 0
 
-    imodmodel.write(df, f"{path_and_name}/imodmodel.mod")
+    imodmodel.write(df, f"{path_and_name}_imodmodel.mod")
+

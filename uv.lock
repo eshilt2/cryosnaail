@@ -451,6 +451,7 @@ dependencies = [
     { name = "starfile" },
     { name = "torch" },
     { name = "torch-affine-utils" },
+    { name = "torch-image-interpolation" },
 ]
 
 [package.metadata]
@@ -468,6 +469,7 @@ requires-dist = [
     { name = "starfile", specifier = ">=0.5.13" },
     { name = "torch", specifier = ">=2.12.0" },
     { name = "torch-affine-utils", specifier = ">=0.5.0" },
+    { name = "torch-image-interpolation", specifier = "==0.5.2" },
 ]
 
 [[package]]
@@ -2091,6 +2093,20 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/49/b4/5bdb01d3d8a88f3721151019b73775e41223b80f70d66eda1bf5ac5a5a35/torch_affine_utils-0.5.0.tar.gz", hash = "sha256:da91c5a5c0d391a00293193f94c12ed3e9629f9cb1a30206dd266b8bc3cc77e6", size = 8157 }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a0/b8/1a7ef85c11deeca816337f901bfca58baa4a4fa913584a254402a36c1a4b/torch_affine_utils-0.5.0-py3-none-any.whl", hash = "sha256:7813f7b3319dbc59c4a4da265eee8484b3e59e7ff62a6d12a72f6c90b2805707", size = 7966 },
+]
+
+[[package]]
+name = "torch-image-interpolation"
+version = "0.5.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "einops" },
+    { name = "numpy" },
+    { name = "torch" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/8e/86/27cbf073a56c947f4b752d6d449cc3e688e16d09802f5bfe58af3bceaf96/torch_image_interpolation-0.5.2.tar.gz", hash = "sha256:0be4155b2a76cd9f4f977912b1d1b79727a7ee104ca3225fc739d4cdc49c71d7", size = 11839 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/90/48/e13b310cbc05cba6e5806721c4ac62e152ec6f7c17eccfee08af162dce2d/torch_image_interpolation-0.5.2-py3-none-any.whl", hash = "sha256:7acac3413901f1d0a58b928ae745a177d8bfac5484a99ed10136b5db9dd3bcf5", size = 14428 },
 ]
 
 [[package]]
