@@ -89,4 +89,4 @@ def plot_3d_sigmas_test(
         dpi=300,
         bbox_inches='tight'
     )
-    plt.close(fig)
+    plt.close('all')

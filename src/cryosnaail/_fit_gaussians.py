@@ -8,12 +8,16 @@ def find_3d_gaussian_peaks(invert_tomo,                     # array : initially 
                            min_cutoff = 0,                      # int   : disregaurds points with sigmas below certain percentile or sigma size
                            max_cutoff = 100,                      # int   : disregaurd points with sigmas above certain percentile or sigma size
                            cutoff_type = 'percentile',       # str    : determines cutoff type, 'percentile' or 'size'
+                           maxfev = 500
                            ): 
     n = len(peak_coords)
 
     new_point_coords = np.empty((n, 3))
     arr_sigmas = np.empty((n, 3))
     arr_fits = np.empty((n,12,12,12))
+
+    failed = []
+
     area_shape = (aunp_size*4, aunp_size*4, aunp_size*4)
     x = np.arange(area_shape[2])
     y = np.arange(area_shape[1])
@@ -27,12 +31,15 @@ def find_3d_gaussian_peaks(invert_tomo,                     # array : initially 
 
 
         guess = [area_shape[0]/2, area_shape[1]/2, area_shape[2]/2, selected_area.max(), aunp_size/2, aunp_size/2, aunp_size, selected_area.min()]
-        bounds = ([0, 0, 0, 0, 0.01, 0.01, 0.01, -np.inf], [10, 10, 10, np.inf, aunp_size, aunp_size, aunp_size*2, np.inf])
+        bounds = ([0, 0, 0, 0, 0.01, 0.01, 0.01, -np.inf], [area_shape[0], area_shape[1], area_shape[2], np.inf, aunp_size, aunp_size, aunp_size*2, np.inf])
         try:
-            fit, _ = curve_fit(get_3d_gaussian, coords, selected_area.ravel(), p0=guess, bounds = bounds, method = 'trf', maxfev = 50000) # added maxfev = 50000 on 02/09/2026
+            fit, _ = curve_fit(get_3d_gaussian, coords, selected_area.ravel(), p0=guess, bounds = bounds, method = 'trf', maxfev = maxfev) # added maxfev = 50000 on 02/09/2026
         except RuntimeError:
-            fit, _ = curve_fit(get_3d_gaussian, coords, selected_area.ravel(), p0=guess, bounds = bounds, method = 'dogbox', maxfev = 50000) # added maxfev = 50000 on 02/09/2026
-
+            try:
+                fit, _ = curve_fit(get_3d_gaussian, coords, selected_area.ravel(), p0=guess, bounds = bounds, method = 'dogbox', maxfev = maxfev) # added maxfev = 50000 on 02/09/2026
+            except RuntimeError:
+                failed.append(i)
+                continue
         x0, y0, z0, amp, sigx, sigy, sigz, back = fit
         arr_fits[i] = get_3d_gaussian((x,y,z),*fit).reshape(area_shape)
         x_c = x0-5 + entry[0]

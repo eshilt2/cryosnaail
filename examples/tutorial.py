@@ -1,6 +1,7 @@
 from cryosnaail._make_IMOD_model import *
 from cryosnaail._fix_alpha_offset import *
 from cryosnaail._select_aunps import *
+from cryosnaail._napari_widgets import *
 from cryosnaail._fit_gaussians import *
 from cryosnaail._plots import *
 from cryosnaail._create_model_layer import *
@@ -39,6 +40,7 @@ tomo_name = re.findall(r".*/(.*)",aln_path)[0]
 # Opening tomogram
 with mrcfile.open(tomo_path) as mrctomo:
     # Load tomo data directly into a PyTorch tensor
+    reg_tomo = mrctomo.data ## Have this if running napari picker
     invert_tomo = mrctomo.data * -1  # flip black and white
     tomo_shape = invert_tomo.shape
 
@@ -68,6 +70,7 @@ with mrcfile.open(tilt_path) as mrctilt:
 invert_shape = tilt_shape[::-1]
 print('loaded files')
 
+#loads in self picked aunp positions
 aunps_meta = starfile.read(aunp_picks_path)
 aunps = aunps_meta[["positionX", "positionY", "positionZ"]].to_numpy(dtype=np.float32)
 make_tomo_IMOD_model(aunps, output_dir_path + 'init_peaks')
@@ -86,17 +89,24 @@ upper = az_center[:2] + radius
 
 mask = ((aunps[:, :2] > lower) & (aunps[:, :2] < upper)).all(axis=1)
 peaks = aunps[mask]
+
+#this will override above self entered picks here just for an example of local peak max selection
 aunps = select_aunps(invert_tomo, .6, (70,50,50), az_center, radius) 
 points_selected = len(aunps)
 print(f'number of aunps selected: {points_selected}')
 
+#this will override above peak selection, this is just to show napari integration
+meta = adj_rel_threshold(reg_tomo, '/nrs/liza/cathy_tomos/ddw/imod_alignments/test/test_cryosnaail_package/', 3)
+arr = np.load(output_dir_path +'napari_selected_metadata.npy', allow_pickle = True).item()
+peaks = arr["all_picks"]
+peaks = peaks[:, [2, 1, 0]]
+
 peak_coords_rounded = peaks.astype(int)
 peak_coords_OI, fits, list_of_sigmas, discarded_points = find_3d_gaussian_peaks(invert_tomo, peak_coords_rounded, 3, 5, 95, "percentile") # maybe make it so just entering "size" makes it restrict based on aunp size? so not manual?
-#all_coords_OI, _, all_list_of_sigmas = find_3d_gaussian_peaks(invert_tomo, peak_coords_rounded, 3) # maybe make it so just entering "size" makes it restrict based on aunp size? so not manual?
 
 make_tomo_IMOD_model(peak_coords_OI, output_dir_path + 'centered')
 plot_3d_sigmas_test(list_of_sigmas, tomo_name, output_dir_path, discarded_points)
-# plot_3d_sigmas(all_list_of_sigmas, tomo_name, output_dir_path)
+
 final_coords = align_to_tilt_series(tomo_shape, tilt_shape, peak_coords_OI, bin, aretomo3_alignment)
 z, y, x = final_coords.T
 rev_conv_coords = np.stack((z, y, x.astype(int)), axis=1)
@@ -141,10 +151,10 @@ df = pd.DataFrame([{
     "az_center":        az_center.tolist(),   # .tolist() so it's csv-friendly
     "radius":           radius,
     "shift":            shift,
-    "points_selected":  points_selected,
+    "points_selected":  len(peak_coords_OI),
     "aunp_size_A":      aunp_diameter_A,
     "tilt_px_size":     tilt_px_size,
-    "tomo_vox_size":     tomo_vox_size,
+    "tomo_vox_size":    tomo_vox_size,
     "alpha_offset":     alpha_offset,
     "output_path":      output_dir_path,
     "tilt_path":        tilt_path,

@@ -1,3 +1,5 @@
+import sys
+print(sys.executable)
 from magicgui import magicgui
 from magicgui.widgets import Label
 from skimage.feature import peak_local_max
@@ -8,6 +10,7 @@ import mrcfile
 from cryosnaail._make_IMOD_model import make_tomo_IMOD_model
 from napari.utils.geometry import clamp_point_to_bounding_box
 import os
+
 
 def load_previous_session(outdir):
     metadata_path = f"{outdir}/napari_selected_metadata.npy"
@@ -46,7 +49,10 @@ def adj_rel_threshold(tomo,             # np.array : mrcfile numpy array of tomo
         loaded_rel_thresh = previous.get("rel_threshold")
     else:
         loaded_rel_thresh = 0.8
-
+    if radius == None:
+        radius = 100
+    if center == None:
+        center = (tomo.shape[0]/2, tomo.shape[1]/2, tomo.shape[2]/2)
     
     @magicgui(
         auto_call=True,
@@ -107,6 +113,7 @@ def adj_rel_threshold(tomo,             # np.array : mrcfile numpy array of tomo
     def save_picks(viewer: "napari.Viewer"):
         coords = viewer.layers["AuNPs"].data
         manual_coords = viewer.layers["Manually Selected"].data
+        auto_coords = viewer.layers["AuNPs"].data
         coords_all = np.concatenate((coords, manual_coords), axis = 0)
         tmp = coords_all[:, 0].copy()
         coords_all[:, 0] = coords_all[:, 2]
@@ -125,6 +132,8 @@ def adj_rel_threshold(tomo,             # np.array : mrcfile numpy array of tomo
             "radius": aunp_picker.radius.value,
             "rel_threshold": aunp_picker.rel_threshold.value,
             "manual_picks": manual_coords,
+            "auto_picks": auto_coords,
+            "all_picks": np.concatenate((manual_coords, auto_coords), axis=0),
             "n_au_np": int(n_au),
             "n_manual": int(n_manual),
             "n_total": int(n_total),
