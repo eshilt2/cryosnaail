@@ -10,8 +10,11 @@ requires-python = ">=3.12"
 dependencies = [
     "cryoet-alignment>=0.1.2",
     "imodmodel>=0.1.0",
+    "magicgui>=0.10.2",
     "matplotlib>=3.10.9",
     "mrcfile>=1.5.4",
+    "napari>=0.7.1",
+    "numba>=0.65.1",
     "numpy>=2.4.6",
     "pandas>=3.0.3",
     "pyqt5>=5.15.11",

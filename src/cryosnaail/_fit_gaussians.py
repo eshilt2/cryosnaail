@@ -12,13 +12,14 @@ def find_3d_gaussian_peaks(invert_tomo,                     # array : initially 
                            ): 
     n = len(peak_coords)
 
-    new_point_coords = np.empty((n, 3))
-    arr_sigmas = np.empty((n, 3))
-    arr_fits = np.empty((n,12,12,12))
+    area_shape = (aunp_size*4, aunp_size*4, aunp_size*4)
+
+    new_point_coords = np.full((n, 3), np.nan)
+    arr_sigmas = np.full((n, 3), np.nan)
+    arr_fits = np.full((n, *area_shape), np.nan)
 
     failed = []
 
-    area_shape = (aunp_size*4, aunp_size*4, aunp_size*4)
     x = np.arange(area_shape[2])
     y = np.arange(area_shape[1])
     z = np.arange(area_shape[0])
@@ -31,7 +32,7 @@ def find_3d_gaussian_peaks(invert_tomo,                     # array : initially 
 
 
         guess = [area_shape[0]/2, area_shape[1]/2, area_shape[2]/2, selected_area.max(), aunp_size/2, aunp_size/2, aunp_size, selected_area.min()]
-        bounds = ([0, 0, 0, 0, 0.01, 0.01, 0.01, -np.inf], [area_shape[0], area_shape[1], area_shape[2], np.inf, aunp_size, aunp_size, aunp_size*2, np.inf])
+        bounds = ([.01, .01, .01, 0, 0.01, 0.01, 0.01, -np.inf], [area_shape[0], area_shape[1], area_shape[2], np.inf, aunp_size, aunp_size, aunp_size*2, np.inf])
         try:
             fit, _ = curve_fit(get_3d_gaussian, coords, selected_area.ravel(), p0=guess, bounds = bounds, method = 'trf', maxfev = maxfev) # added maxfev = 50000 on 02/09/2026
         except RuntimeError:
@@ -42,23 +43,29 @@ def find_3d_gaussian_peaks(invert_tomo,                     # array : initially 
                 continue
         x0, y0, z0, amp, sigx, sigy, sigz, back = fit
         arr_fits[i] = get_3d_gaussian((x,y,z),*fit).reshape(area_shape)
-        x_c = x0-5 + entry[0]
-        y_c = y0-5 + entry[1]
-        z_c = z0-5 + entry[2]
+        x_c = x0-aunp_size*2 + entry[0]
+        y_c = y0-aunp_size*2 + entry[1]
+        z_c = z0-aunp_size*2 + entry[2]
         new_point_coords[i] = [x_c, y_c, z_c]
         arr_sigmas[i] = [sigx, sigy, sigz]
 
             
     # new_point_coords = np.array(new_point_coords)
     if cutoff_type == "percentile":
+        mask = np.ones(len(arr_sigmas), dtype=bool)
         for dim in range(3):
-            lower = np.percentile(arr_sigmas[:, dim], min_cutoff)
-            upper = np.percentile(arr_sigmas[:, dim], max_cutoff)
-            mask = (arr_sigmas[:,dim] >= lower) & (arr_sigmas[:,dim] <= upper)
-        peak_coords_OI = new_point_coords[mask]
-        arr_fits = arr_fits[mask]
-        discarded_sigmas = arr_sigmas[~mask]
-        arr_sigmas = arr_sigmas[mask]
+            lower = np.nanpercentile(arr_sigmas[:, dim], min_cutoff)
+            upper = np.nanpercentile(arr_sigmas[:, dim], max_cutoff)
+            mask &= (
+                (arr_sigmas[:, dim] >= lower) &
+                (arr_sigmas[:, dim] <= upper)
+            )
+        valid = ~np.isnan(arr_sigmas).any(axis=1)
+
+        peak_coords_OI = new_point_coords[valid]
+        discarded_sigmas = arr_sigmas[~valid]
+        arr_sigmas = arr_sigmas[valid]
+        arr_fits = arr_fits[valid]
 
     elif cutoff_type == "size":
         for dim in range(3):
