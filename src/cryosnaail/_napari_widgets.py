@@ -50,7 +50,7 @@ def adj_rel_threshold(tomo,             # np.array : mrcfile numpy array of tomo
     else:
         loaded_rel_thresh = 0.8
     if radius == None:
-        radius = 100
+        radius = 120
     if center == None:
         center = (tomo.shape[0]/2, tomo.shape[1]/2, tomo.shape[2]/2)
     
@@ -81,21 +81,28 @@ def adj_rel_threshold(tomo,             # np.array : mrcfile numpy array of tomo
         z0, y0, x0 = center
         r = radius
 
-        zmin, zmax = z0 - r, z0 + r
-        ymin, ymax = y0 - r, y0 + r
-        xmin, xmax = x0 - r, x0 + r
+        zshape, yshape, xshape = invert_tomo.shape
+
+
+        zmin, zmax = max(z0 - r, 0), min(z0 + r, zshape)
+        ymin, ymax = max(y0 - r, 0), min(y0 + r, yshape)
+        xmin, xmax = max(x0 - r, 0), min(x0 + r, xshape)
 
         inv_crop_tomo = invert_tomo[zmin:zmax,ymin:ymax,xmin:xmax]
-        peaks = peak_local_max(
+        min_distance = aunp_size
+        if inv_crop_tomo.size == 0 or min(inv_crop_tomo.shape) < 2 * min_distance + 1:
+            peaks = np.empty((0, 3), dtype=int)
+        else:
+            peaks = peak_local_max(
             inv_crop_tomo,
-            min_distance=3,
+            min_distance=min_distance, ## fully forgot still gotta somehow get it to pass arg for different aunp size
             threshold_rel=rel_threshold
-        )
+            )
 
-        peaks = peaks[:, [0, 1, 2]]
-        peaks[:, 0] += zmin
-        peaks[:, 1] += ymin
-        peaks[:, 2] += xmin
+            peaks = peaks[:, [0, 1, 2]]
+            peaks[:, 0] += zmin
+            peaks[:, 1] += ymin
+            peaks[:, 2] += xmin
         if "AuNPs" in viewer.layers:
             viewer.layers["AuNPs"].data = peaks
         else:
