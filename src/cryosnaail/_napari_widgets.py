@@ -179,9 +179,9 @@ def adj_rel_threshold(tomo,             # np.array : mrcfile numpy array of tomo
     )
                 
     m = False
-    monomer_layer = viewer.add_points(name="Manually Selected", ndim=3,face_color='blue',size=2)
+    monomer_layer = viewer.add_points(name="Manually Selected", ndim=3,face_color='cyan',size=3)
     monomer_layer.blending = 'translucent_no_depth'
-    monomer_layer.edge_color = 'blue'
+    monomer_layer.edge_color = 'cyan'
     if previous is not None:
         manual_picks = previous.get("manual_picks")
 

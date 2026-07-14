@@ -1,11 +1,13 @@
 import re
 
 def find_alpha_offset_etomo(tilt_com_path):
+    alphaOffset = 0
     for line in open(tilt_com_path):
         if 'OFFSET' in line:
             match = re.findall(r'-?\d+\.\d+', line)
             if match:
                 alphaOffset = float(match[0])
+        
 
     return alphaOffset
 

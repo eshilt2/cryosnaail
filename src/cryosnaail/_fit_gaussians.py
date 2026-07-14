@@ -14,6 +14,7 @@ def find_3d_gaussian_peaks(invert_tomo,                     # array : initially 
 
     area_shape = (aunp_size*4, aunp_size*4, aunp_size*4)
 
+
     new_point_coords = np.full((n, 3), np.nan)
     arr_sigmas = np.full((n, 3), np.nan)
     arr_fits = np.full((n, *area_shape), np.nan)
@@ -27,7 +28,9 @@ def find_3d_gaussian_peaks(invert_tomo,                     # array : initially 
     coords = (x, y, z)
     for i,entry in enumerate(peak_coords):
         # crops area around each point
-        selected_area = invert_tomo[entry[2]-(aunp_size*2):entry[2]+(aunp_size*2),entry[1]-(aunp_size*2):entry[1]+(aunp_size*2), entry[0]-(aunp_size*2):entry[0]+(aunp_size*2)]
+        entry_rounded = entry.astype(int)
+        selected_area = invert_tomo[entry_rounded[2]-(aunp_size*2):entry_rounded[2]+(aunp_size*2),entry_rounded[1]-(aunp_size*2):entry_rounded[1]+(aunp_size*2), entry_rounded[0]-(aunp_size*2):entry_rounded[0]+(aunp_size*2)]
+        raw_selected_area = selected_area.copy() # used for figure making
         selected_area = selected_area - selected_area.min()
 
 
