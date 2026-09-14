@@ -94,7 +94,7 @@ def adj_rel_threshold(tomo,             # np.array : mrcfile numpy array of tomo
             peaks = np.empty((0, 3), dtype=int)
         else:
             peaks = peak_local_max(
-            inv_crop_tomo,
+            inv_crop_tomo.astype(np.float32, copy=False),
             min_distance=min_distance, ## fully forgot still gotta somehow get it to pass arg for different aunp size
             threshold_rel=rel_threshold
             )

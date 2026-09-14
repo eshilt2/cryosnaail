@@ -73,7 +73,7 @@ def xcorr_gpu(tilt,            # array : numpy a
         for i, slice in enumerate(phase):
             cropped_phase = slice[x_shape-search_radius:x_shape+search_radius, y_shape-search_radius:y_shape+search_radius]
             raw_shift[i] = np.unravel_index(np.argmax(cropped_phase, axis=None), cropped_phase.shape)
-            raw_shift[i], _, sigmas = find_2d_gaussian_peak(cropped_phase, raw_shift[i].astype('int'), sigma)
+            raw_shift[i], _, sigmas = find_2d_gaussian_peak(cropped_phase, raw_shift[i].astype('int'), search_radius*2, sigma)
             shift[i] = raw_shift[i][0] - search_radius, raw_shift[i][1] - search_radius
             saved_cropped_phase[i] = cropped_phase
         return sigmas, shift, saved_cropped_phase

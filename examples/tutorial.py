@@ -98,7 +98,7 @@ points_selected = len(aunps)
 print(f'number of aunps selected: {points_selected}')
 
 #this will override above peak selection, this is just to show napari integration
-meta = adj_rel_threshold(reg_tomo, '/nrs/liza/cathy_tomos/ddw/imod_alignments/test/test_cryosnaail_package/', 3)
+meta = adj_rel_threshold(reg_tomo, output_dir_path, 3)
 arr = np.load(output_dir_path +'napari_selected_metadata.npy', allow_pickle = True).item()
 peaks = arr["all_picks"]
 peaks = peaks[:, [2, 1, 0]]

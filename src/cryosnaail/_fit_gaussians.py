@@ -11,7 +11,7 @@ def find_3d_gaussian_peaks(invert_tomo,                     # array : initially 
                            maxfev = 500
                            ): 
     n = len(peak_coords)
-
+    
     area_shape = (aunp_size*4, aunp_size*4, aunp_size*4)
 
 
@@ -46,9 +46,12 @@ def find_3d_gaussian_peaks(invert_tomo,                     # array : initially 
                 continue
         x0, y0, z0, amp, sigx, sigy, sigz, back = fit
         arr_fits[i] = get_3d_gaussian((x,y,z),*fit).reshape(area_shape)
-        x_c = x0-aunp_size*2 + entry[0]
-        y_c = y0-aunp_size*2 + entry[1]
-        z_c = z0-aunp_size*2 + entry[2]
+        # recenter relative to entry_rounded, since that's what the crop window
+        # was actually positioned on -- using the raw (possibly fractional) entry
+        # here would offset the result by entry's fractional part
+        x_c = x0-aunp_size*2 + entry_rounded[0]
+        y_c = y0-aunp_size*2 + entry_rounded[1]
+        z_c = z0-aunp_size*2 + entry_rounded[2]
         new_point_coords[i] = [x_c, y_c, z_c]
         arr_sigmas[i] = [sigx, sigy, sigz]
 
@@ -92,6 +95,7 @@ def get_3d_gaussian(xyz, x0, y0, z0, amp, sigma_x, sigma_y, sigma_z, background)
 
 def find_2d_gaussian_peak(image,        # array : initially aligned data from tomogram.mrc * -1 
                           peak_coords,   # tuple : coords for initial guess
+                          search_radius,
                           sigma = None
                           ): 
     if image[tuple(peak_coords)] < 0:
@@ -109,10 +113,10 @@ def find_2d_gaussian_peak(image,        # array : initially aligned data from to
     coords = (x, y)
     if sigma == None:
         guess = [peak_coords[1], peak_coords[0], image.max(), shape_img[0]/20, shape_img[1]/20, image.min()] # [peak_coords[1], peak_coords[0], image.max(), shape_img[0]/10, shape_img[1]/10, image.min()]
-        bounds = ([0, 0, 0, 0.1, 0.1, -np.inf], [100, 100, np.inf, np.inf, np.inf, np.inf])
+        bounds = ([0, 0, 0, 0.1, 0.1, -np.inf], [search_radius, search_radius, np.inf, np.inf, np.inf, np.inf])
     else:
         guess = [peak_coords[1], peak_coords[0], image.max(), sigma[0], sigma[1], image.min()]
-        bounds = ([0, 0, 0, sigma[0]-(sigma[0]*.1), sigma[1]-(sigma[1]*.1), -np.inf], [100, 100, image.max(), sigma[0]+(sigma[0]*.1), sigma[1]+(sigma[1]*.1), np.inf])
+        bounds = ([0, 0, 0, sigma[0]-(sigma[0]*.1), sigma[1]-(sigma[1]*.1), -np.inf], [search_radius, search_radius, image.max(), sigma[0]+(sigma[0]*.1), sigma[1]+(sigma[1]*.1), np.inf])
     try:
         fit, _ = curve_fit(get_2d_gaussian, coords, image.ravel(), p0=guess, bounds = bounds, method = 'trf', maxfev = 5000)
     except RuntimeError:
