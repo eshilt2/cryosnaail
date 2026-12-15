@@ -10,8 +10,18 @@ import mrcfile
 from cryosnaail._make_IMOD_model import make_tomo_IMOD_model
 from napari.utils.geometry import clamp_point_to_bounding_box
 import os
+import pandas as pd
+import typer
+from pathlib import Path
+from typing import List, Optional, Tuple
 
+app = typer.Typer()
 
+@app.callback()
+def _cli():
+    """cryosnaail command line tools."""
+
+### interactive aunp selector
 def load_previous_session(outdir):
     metadata_path = f"{outdir}/napari_selected_metadata.npy"
 
@@ -248,7 +258,159 @@ def adj_rel_threshold(tomo,             # np.array : mrcfile numpy array of tomo
 
     return 
 
+
+@app.command("pick-aunps")
+def adj_rel_threshold_cli(
+    tomo_path: Path = typer.Argument(..., help="Tomogram (.mrc) to pick AuNPs in."),
+    outdir: Optional[Path] = typer.Option(None, "--outdir", "-o", help="Output directory (created if missing) for picks and session metadata. Defaults to the current directory."),
+    aunp_size: int = typer.Option(3, "--aunp-size", help="Diameter of an AuNP in pixels; sets how far apart peaks must be."),
+    center: Optional[Tuple[int, int, int]] = typer.Option(None, "--center", help="Center of the search region as Z Y X voxel coordinates. Defaults to the previous session, else the tomogram center."),
+    radius: Optional[int] = typer.Option(None, "--radius", help="Search radius in pixels. Defaults to the previous session, else 120."),
+):
+    """Command line wrapper around adj_rel_threshold: loads the tomogram and opens the interactive AuNP picker. Picks and session metadata are saved in --outdir, or the current directory by default."""
+    if not tomo_path.is_file():
+        typer.echo(f"Tomogram not found: {tomo_path}")
+        raise typer.Exit(code=1)
+    outdir = Path.cwd() if outdir is None else outdir
+    outdir.mkdir(parents=True, exist_ok=True)
+    with mrcfile.open(tomo_path, permissive=True) as mrc:
+        tomo = mrc.data.copy()
+    adj_rel_threshold(tomo, str(outdir), aunp_size, center, radius)
+
+
+### monomer dimer assignment 
+@app.command()
+def manual_monomer_dimer(
+    tomos: List[Path] = typer.Option(
+        ..., "--tomo", "-t",
+        help="Tomogram (.mrc) to show in the viewer. Give once or twice, e.g. -t a.mrc -t b.mrc. "
+             "They are shown as 'Tomo 1' and 'Tomo 2' in the order given.",
+    ),
+):
+    if not 1 <= len(tomos) <= 2:
+        typer.echo("Please give one or two tomograms with --tomo / -t")
+        raise typer.Exit(code=1)
+    for tomo_path in tomos:
+        if not tomo_path.is_file():
+            typer.echo(f"Tomogram not found: {tomo_path}")
+            raise typer.Exit(code=1)
+
+    import napari
+    import numpy as np
+    from napari.utils.geometry import clamp_point_to_bounding_box
+    import starfile
+    viewer = napari.Viewer()
+    tomo_layers = []
+    for i, tomo_path in enumerate(tomos, start=1):
+        with mrcfile.open(tomo_path, permissive=True) as mrc:
+            tomo_layers.append(viewer.add_image(mrc.data.copy(), name=f"Tomo {i}"))
+
+    # Set viewer to 3d
+    viewer.dims.ndisplay = 3
+    # Set mode to minip
+    for layer in tomo_layers:
+        layer.rendering = 'minip'
+
+    points_data_file = Path.cwd() / "snaail_monomers_dimers.star"
+
     
+
+    # Open a points layer
+    monomer_layer = viewer.add_points(name="Monomers", ndim=3,face_color='transparent',border_color='red',size=5)
+    monomer_layer.blending = 'translucent_no_depth'
+    dimer_layer = viewer.add_points(name="Dimers", ndim=3,face_color='transparent',border_color='blue',size=5)
+    dimer_layer.blending = 'translucent_no_depth'
+    if points_data_file.exists():
+        points_data = starfile.read(points_data_file)
+        monomer_data = points_data[points_data['type'] == 'monomer'][['faCoordinateX','faCoordinateY','faCoordinateZ']].values
+        dimer_data = points_data[points_data['type'] == 'dimer'][['faCoordinateX','faCoordinateY','faCoordinateZ']].values
+        monomer_layer.add(monomer_data)
+        dimer_layer.add(dimer_data)
+    m = False
+    d = False
+
+    @viewer.bind_key('m')
+    def toggle_monomer(event):
+        nonlocal m
+        m = True
+        yield
+        m = False
+
+    @viewer.bind_key('d')
+    def toggle_dimer(event):
+        nonlocal d
+        d = True
+        yield
+        d = False
+
+    # Add mouse event
+    @viewer.mouse_drag_callbacks.append
+    def add_point(viewer, event):
+        nonlocal m, d
+        if not (m or d):
+            return
+
+        # Pick in the selected tomogram, defaulting to the last one shown
+        if viewer.layers.selection.active in tomo_layers:
+            active_layer = viewer.layers.selection.active
+        else:
+            active_layer = tomo_layers[-1]
+        print(f"Picking in {active_layer.name}")
+
+        start_point, end_point = active_layer.get_ray_intersections(
+            position=event.position,
+            view_direction=event.view_direction,
+            dims_displayed=event.dims_displayed,
+            world=True
+        )
+        sample_ray = end_point - start_point
+        length_sample_vector = np.linalg.norm(sample_ray)
+        n_points = int(2 * length_sample_vector)
+        sample_points = np.linspace(
+            start_point, end_point, n_points, endpoint=True
+        )
+        im_slice = active_layer._slice.image.raw
+        print(f"Adding monomer at {event.position}, closest point is {start_point}, end point is {end_point}")
+        bounding_box = active_layer._display_bounding_box_at_level(
+            viewer.dims.displayed, active_layer.data_level
+        )
+        # the display bounding box is returned as a closed interval
+        # (i.e. the endpoint is included) by the method, but we need
+        # open intervals in the code that follows, so we add 1.
+        bounding_box[:, 1] += 1
+
+        clamped = clamp_point_to_bounding_box(
+            sample_points,
+            bounding_box,
+        ).astype(int)
+        values = im_slice[tuple(clamped.T)]
+        min_index = np.argmin(values)
+        event_position = clamped[min_index]
+        if m:
+            monomer_layer.add([event_position])
+            monomer_layer.selected_data = {}
+        elif d:
+            dimer_layer.add([event_position])
+            dimer_layer.selected_data = {}
+    # Add button to save points
+
+    def save_points():
+        monomer_data = monomer_layer.data
+        dimer_data = dimer_layer.data
+        if len(monomer_data) == 0 and len(dimer_data) == 0:
+            print("No points to save")
+            return
+        monomer_df = pd.DataFrame(monomer_data, columns=["faCoordinateX","faCoordinateY","faCoordinateZ"])
+        monomer_df['type'] = 'monomer'
+        dimer_df = pd.DataFrame(dimer_data, columns=["faCoordinateX","faCoordinateY","faCoordinateZ"])
+        dimer_df['type'] = 'dimer'
+        all_df = pd.concat([monomer_df, dimer_df], ignore_index=True)
+        starfile.write(all_df, points_data_file)
+        print(f"Saved {len(monomer_data)} monomers and {len(dimer_data)} dimers to {points_data_file}")
+    
+    viewer.window.add_function_widget(save_points, name="Save picks")
+
+    napari.run()
 
 if __name__ == '__main__':
     with mrcfile.open("/groups/liza/temp_for_transfer/potential_tomos_for_pub/20230509_CryoProDexSucB_95/patch_tracking/20230509_CryoProDexSucB_95_full_rec_BP_3DCTF_BIN4.mrc") as mrc:

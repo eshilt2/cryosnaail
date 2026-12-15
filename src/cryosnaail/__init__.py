@@ -1,2 +1,3 @@
 def main() -> None:
-    print("Hello from cryosnaail!")
+    from cryosnaail._napari_widgets import app
+    app()

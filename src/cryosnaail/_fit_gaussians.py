@@ -101,7 +101,7 @@ def find_2d_gaussian_peak(image,        # array : initially aligned data from to
     if image[tuple(peak_coords)] < 0:
         image = image - image.min()
     if image.min() == image.max():
-        raw_shift = (0,0)
+        raw_shift = (np.nan, np.nan)
         fitted_gauss = None
         sigmas = None
         return raw_shift, fitted_gauss, sigmas

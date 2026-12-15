@@ -139,8 +139,10 @@ def _fourier_conv_numpy(circle_img, base_img, model=False):
     kernel_fft = rfft2(kernel[None], axes=(-2, -1))
     image_fft  = rfft2(image, axes=(-2, -1))
 
+    # s=(H, W) is required: irfft2 assumes an even-length last axis when s
+    # isn't given explicitly, silently dropping one column whenever W is odd
     conv_image = fftshift(
-        irfft2(kernel_fft * image_fft, axes=(-2, -1)),
+        irfft2(kernel_fft * image_fft, s=(H, W), axes=(-2, -1)),
         axes=(-2, -1)
     )
     conv_image = np.roll(conv_image, shift=(roll_y, roll_x), axis=(-2, -1))
@@ -165,8 +167,10 @@ def _fourier_conv_torch(circle_img, base_img, model=False):
     kernel_fft = torch.fft.rfft2(kernel)
     image_fft  = torch.fft.rfft2(image)
 
+    # s=(H, W) is required: irfft2 assumes an even-length last axis when s
+    # isn't given explicitly, silently dropping one column whenever W is odd
     conv = torch.fft.fftshift(
-        torch.fft.irfft2(kernel_fft * image_fft),
+        torch.fft.irfft2(kernel_fft * image_fft, s=(H, W)),
         dim=(-2, -1)
     )
     conv = torch.roll(conv, shifts=(roll_y, roll_x), dims=(-2, -1))

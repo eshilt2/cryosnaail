@@ -75,5 +75,8 @@ def xcorr_gpu(tilt,            # array : numpy a
             raw_shift[i] = np.unravel_index(np.argmax(cropped_phase, axis=None), cropped_phase.shape)
             raw_shift[i], _, sigmas = find_2d_gaussian_peak(cropped_phase, raw_shift[i].astype('int'), search_radius*2, sigma)
             shift[i] = raw_shift[i][0] - search_radius, raw_shift[i][1] - search_radius
+            if np.isnan(shift[i]).any():
+                print(f"xcorr_gpu: tilt index {i} had a flat/uninformative correlation window; "
+                      f"shift[{i}] is NaN, not a real measurement -- check this tilt before applying its shift.")
             saved_cropped_phase[i] = cropped_phase
         return sigmas, shift, saved_cropped_phase
