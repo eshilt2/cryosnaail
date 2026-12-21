@@ -53,7 +53,7 @@ snails = ['_@_/"', 'ˍ@ژ', 'ϊ@','ˍ@у', 'ˍ@ʃ', 'ϊΩ','Ωﻻ', '_@_/', 'Ҩ�
 # import time
 # import random
 
-class ProgressBar:
+class SnailBar:
     def __init__(self, total, snail_type="random", length=30):
         self.total = total
         self.length = length
@@ -78,7 +78,7 @@ class ProgressBar:
         if progress == self.total:
             print()
 
-class ProgressBarStaysInTerminal:
+class SnailBarStaysInTerminal:
     def __init__(self, total, snail_type="random", length=30):
         self.total = total
         self.length = length

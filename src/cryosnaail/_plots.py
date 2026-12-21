@@ -37,7 +37,7 @@ def plot_xcorrs(saved_cropped_phase, shift, search_radius, tomogram_name, save_d
 
 
 
-def plot_3d_sigmas_test(
+def plot_sigmas(
     sigmas,
     tomo_name,
     outdir,
