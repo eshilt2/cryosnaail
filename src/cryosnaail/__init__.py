@@ -17,6 +17,7 @@ from cryosnaail._make_IMOD_model import make_tomo_IMOD_model
 from cryosnaail._create_model_layer import (
     align_to_tilt_series,
     make_model_layer_components,
+    fourier_conv,
     fourier_conv_cpu,
     fourier_conv_gpu,
 )
@@ -40,6 +41,7 @@ __all__ = [
     "make_tomo_IMOD_model",
     "align_to_tilt_series",
     "make_model_layer_components",
+    "fourier_conv",
     "fourier_conv_cpu",
     "fourier_conv_gpu",
     "xcorr_cpu",

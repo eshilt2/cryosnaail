@@ -54,6 +54,30 @@ snails = ['_@_/"', 'ˍ@ژ', 'ϊ@','ˍ@у', 'ˍ@ʃ', 'ϊΩ','Ωﻻ', '_@_/', 'Ҩ�
 # import random
 
 class SnailBar:
+    """A progress bar with a snail that crawls from left to right.
+
+    The bar is redrawn on a single line of the terminal each time
+    [`update`][cryosnaail.SnailBar.update] is called, and a newline is printed
+    when the work is finished.
+
+    Parameters
+    ----------
+    total : int
+        Number of steps that make up 100%.
+    snail_type : {"random"} or int, default "random"
+        Which snail to draw: ``"random"`` picks one at each start, or give an
+        index from 0 to 9 into the list of ten snails.
+    length : int, default 30
+        Number of steps drawn in the bar.
+
+    Examples
+    --------
+    >>> import time, cryosnaail
+    >>> bar = cryosnaail.SnailBar(total=100)
+    >>> for i in range(101):
+    ...     bar.update(i)
+    ...     time.sleep(0.05)
+    """
     def __init__(self, total, snail_type="random", length=30):
         self.total = total
         self.length = length
@@ -64,6 +88,14 @@ class SnailBar:
             self.snail = snails[snail_type]
 
     def update(self, progress):
+        """Redraw the bar.
+
+        Parameters
+        ----------
+        progress : int
+            Number of steps done so far, between 0 and ``total``. A newline is
+            printed once it equals ``total``.
+        """
         percent = progress / self.total
         filled = int(self.length * percent)
 
@@ -79,6 +111,56 @@ class SnailBar:
             print()
 
 class SnailBarStaysInTerminal:
+    """A snail progress bar pinned to the bottom line of the terminal.
+
+    Other output, such as ``print`` calls and subprocess output, scrolls above
+    the bar instead of pushing it away. It works by reserving the bottom terminal
+    line with ANSI escape codes, so it needs a real terminal (not a file or a
+    notebook). The bar is created already active: the scroll region is reserved as
+    soon as the object is made.
+
+    Parameters
+    ----------
+    total : int
+        Number of steps that make up 100%.
+    snail_type : {"random"} or int, default "random"
+        Which snail to draw: ``"random"`` or an index from 0 to 9 into the list of
+        ten snails [see SnailBar Options].
+    length : int, default 30
+        Number of steps drawn in the bar.
+
+    Notes
+    -----
+    The terminal is restored when ``update`` reaches ``total``. If the program
+    stops before that, call
+    [`reset_scroll_region`][cryosnaail.SnailBarStaysInTerminal.reset_scroll_region]
+    or run ``reset`` in the terminal to get the normal scrolling back.
+
+    SnailBar Options
+    ----------------
+
+    | `snail_type` | Snail |
+    |---|---|
+    | 0 | `_@_/"` |
+    | 1 | `ˍ@ژ` |
+    | 2 | `ϊ@` |
+    | 3 | `ˍ@у` |
+    | 4 | `ˍ@ʃ` |
+    | 5 | `ϊΩ` |
+    | 6 | `Ωﻻ` |
+    | 7 | `_@_/` |
+    | 8 | `[o-hook]ﻻ` |
+    | 9 | `ˍ@ﻻ` |
+
+    Examples
+    --------
+    >>> import time, cryosnaail
+    >>> bar = cryosnaail.SnailBarStaysInTerminal(total=100)
+    >>> for i in range(101):
+    ...     print(f"working on item {i}")
+    ...     bar.update(i)
+    ...     time.sleep(0.05)
+    """
     def __init__(self, total, snail_type="random", length=30):
         self.total = total
         self.length = length
@@ -100,6 +182,14 @@ class SnailBarStaysInTerminal:
         out.flush()
 
     def update(self, progress):
+        """Redraw the bar on the bottom line.
+
+        Parameters
+        ----------
+        progress : int
+            Number of steps done so far, between 0 and ``total``. When it equals
+            ``total`` the terminal's scroll region is restored.
+        """
         percent = progress / self.total
         filled = int(self.length * percent)
         if self.snail in ['ϊ@', 'ϊΩ']:
@@ -119,6 +209,7 @@ class SnailBarStaysInTerminal:
             self.reset_scroll_region()
 
     def reset_scroll_region(self):
+        """Give the terminal its full height back for scrolling."""
         rows = shutil.get_terminal_size().lines
         out = self._real_stdout
         out.write(f"\x1b[1;{rows}r")  # restore full-height scroll region
@@ -127,6 +218,10 @@ class SnailBarStaysInTerminal:
 
     @contextmanager
     def suppress_output(self):
+        """Context manager that hides everything printed to ``sys.stdout``.
+
+        Use it with ``with bar.suppress_output():`` around noisy calls.
+        """
         # only needed now if you want to silence specific noisy calls;
         # normal prints/subprocess output will just scroll above the bar
         devnull = open(os.devnull, "w")

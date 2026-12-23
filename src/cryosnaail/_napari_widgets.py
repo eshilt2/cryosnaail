@@ -23,6 +23,18 @@ def _cli():
 
 ### interactive aunp selector
 def load_previous_session(outdir):
+    """Load the metadata saved by a previous run of the AuNP picker.
+
+    Parameters
+    ----------
+    outdir : str
+        Output directory used by [`adj_rel_threshold`][cryosnaail.adj_rel_threshold].
+
+    Returns
+    -------
+    dict or None
+        The saved session, or None if it cannot be read.
+    """
     metadata_path = f"{outdir}/napari_selected_metadata.npy"
 
     if not os.path.exists(metadata_path):
@@ -42,9 +54,23 @@ def adj_rel_threshold(tomo,             # np.array : mrcfile numpy array of tomo
                       center = None,    # tuple    : (x,y,z) coordinates of synaptic cleft center
                       radius = None,    # int      : radius of search around center (in pixels)
                         ):
+    """Open a napari viewer to pick AuNPs in a tomogram.
 
+    Candidate AuNPs update live from a relative-threshold slider and a movable "Center" point. Hold ``m`` and click to add picks by hand. "Save picks" writes ``napari_selected_imodmodel.mod`` and ``napari_selected_metadata.npy`` to ``outdir``, and a previous session found there is restored.
 
-
+    Parameters
+    ----------
+    tomo : numpy.ndarray
+        Tomogram with normal contrast, shape (z, y, x).
+    outdir : str
+        Existing output directory.
+    aunp_size : int, default 3
+        AuNP diameter in voxels.
+    center : tuple of float, optional
+        Starting center, in napari order (z, y, x).
+    radius : int, optional
+        Half-width in voxels of the search region around the center. Defaults to the previous session, else 120.
+    """
     previous = load_previous_session(outdir)
 
     if previous is not None:
@@ -267,7 +293,7 @@ def adj_rel_threshold_cli(
     center: Optional[Tuple[int, int, int]] = typer.Option(None, "--center", help="Center of the search region as Z Y X voxel coordinates. Defaults to the previous session, else the tomogram center."),
     radius: Optional[int] = typer.Option(None, "--radius", help="Search radius in pixels. Defaults to the previous session, else 120."),
 ):
-    """Command line wrapper around adj_rel_threshold: loads the tomogram and opens the interactive AuNP picker. Picks and session metadata are saved in --outdir, or the current directory by default."""
+    """Open the interactive AuNP picker on a tomogram. Picks and session metadata are saved in --outdir (default: current directory)."""
     if not tomo_path.is_file():
         typer.echo(f"Tomogram not found: {tomo_path}")
         raise typer.Exit(code=1)
@@ -287,6 +313,7 @@ def manual_monomer_dimer(
              "They are shown as 'Tomo 1' and 'Tomo 2' in the order given.",
     ),
 ):
+    """Mark AuNP monomers (hold m and click) and dimers (hold d and click) in one or two tomograms. "Save picks" writes snaail_monomers_dimers.star to the current directory."""
     if not 1 <= len(tomos) <= 2:
         typer.echo("Please give one or two tomograms with --tomo / -t")
         raise typer.Exit(code=1)
@@ -412,8 +439,3 @@ def manual_monomer_dimer(
 
     napari.run()
 
-if __name__ == '__main__':
-    with mrcfile.open("/groups/liza/temp_for_transfer/potential_tomos_for_pub/20230509_CryoProDexSucB_95/patch_tracking/20230509_CryoProDexSucB_95_full_rec_BP_3DCTF_BIN4.mrc") as mrc:
-        tomo = mrc.data
-    meta_data = adj_rel_threshold(tomo, '/nrs/liza/cathy_tomos/ddw/imod_alignments/test/test_cryosnaail_package/', 3)
-    print('')

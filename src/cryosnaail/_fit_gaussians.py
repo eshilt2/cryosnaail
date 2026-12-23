@@ -9,7 +9,37 @@ def find_3d_gaussian_peaks(invert_tomo,                     # array : initially 
                            max_cutoff = 100,                      # int   : disregaurd points with sigmas above certain percentile or sigma size
                            cutoff_type = 'percentile',       # str    : determines cutoff type, 'percentile' or 'size'
                            maxfev = 500
-                           ): 
+                           ):
+    """Refine AuNP positions by fitting a 3D Gaussian to a cube around each pick.
+
+    Parameters
+    ----------
+    invert_tomo : numpy.ndarray
+        Tomogram with inverted contrast (AuNPs bright), shape (z, y, x).
+    peak_coords : numpy.ndarray
+        Initial picks, shape (N, 3), as (x, y, z), at least ``2 * aunp_size`` voxels from every edge.
+    aunp_size : int
+        AuNP diameter in voxels. Sets the crop size (``4 * aunp_size``) and the bounds on the fitted sigmas.
+    min_cutoff : float, default 0
+        Lower cutoff on the fitted sigmas, a percentile or a size depending on ``cutoff_type``.
+    max_cutoff : float, default 100
+        Upper cutoff on the fitted sigmas.
+    cutoff_type : {"percentile", "size"}, default "percentile"
+        Whether the cutoffs are percentiles of the fitted sigmas or absolute z sigma value in voxels.
+    maxfev : int, default 500
+        Maximum number of function evaluations per fit.
+
+    Returns
+    -------
+    peak_coords_OI : numpy.ndarray
+        Refined coordinates of the kept picks, shape (M, 3), as (x, y, z).
+    arr_fits : numpy.ndarray
+        Fitted Gaussians of the kept picks, shape (M, 4 * aunp_size, 4 * aunp_size, 4 * aunp_size).
+    arr_sigmas : numpy.ndarray
+        Fitted sigmas of the kept picks, shape (M, 3), as (x, y, z).
+    discarded_sigmas : numpy.ndarray
+        Sigmas of the removed picks, shape (K, 3). NaN for failed fits.
+    """
     n = len(peak_coords)
     
     area_shape = (aunp_size*4, aunp_size*4, aunp_size*4)
@@ -58,6 +88,8 @@ def find_3d_gaussian_peaks(invert_tomo,                     # array : initially 
             
     # new_point_coords = np.array(new_point_coords)
     if cutoff_type == "percentile":
+        # keep a pick only if every sigma is within the percentile limits;
+        # failed fits (NaN) fail every comparison, so they are removed too
         mask = np.ones(len(arr_sigmas), dtype=bool)
         for dim in range(3):
             lower = np.nanpercentile(arr_sigmas[:, dim], min_cutoff)
@@ -66,12 +98,11 @@ def find_3d_gaussian_peaks(invert_tomo,                     # array : initially 
                 (arr_sigmas[:, dim] >= lower) &
                 (arr_sigmas[:, dim] <= upper)
             )
-        valid = ~np.isnan(arr_sigmas).any(axis=1)
 
-        peak_coords_OI = new_point_coords[valid]
-        discarded_sigmas = arr_sigmas[~valid]
-        arr_sigmas = arr_sigmas[valid]
-        arr_fits = arr_fits[valid]
+        peak_coords_OI = new_point_coords[mask]
+        discarded_sigmas = arr_sigmas[~mask]
+        arr_sigmas = arr_sigmas[mask]
+        arr_fits = arr_fits[mask]
 
     elif cutoff_type == "size":
         for dim in range(3):
@@ -85,6 +116,20 @@ def find_3d_gaussian_peaks(invert_tomo,                     # array : initially 
     return peak_coords_OI, arr_fits, arr_sigmas, discarded_sigmas 
 
 def get_3d_gaussian(xyz, x0, y0, z0, amp, sigma_x, sigma_y, sigma_z, background): 
+    """3D Gaussian plus a constant background, flattened for ``curve_fit``.
+
+    Parameters
+    ----------
+    xyz : tuple of numpy.ndarray
+        Coordinate grids (x, y, z).
+    x0, y0, z0, amp, sigma_x, sigma_y, sigma_z, background : float
+        Gaussian parameters.
+
+    Returns
+    -------
+    numpy.ndarray
+        The values at all coordinates, as a 1D array.
+    """
     x, y, z = xyz
     g_3d = amp * np.exp(
         -(((x - x0)**2) / (2 * sigma_x**2) + 
@@ -98,6 +143,28 @@ def find_2d_gaussian_peak(image,        # array : initially aligned data from to
                           search_radius,
                           sigma = None
                           ): 
+    """Fit a 2D Gaussian to the peak of an image to get a sub-pixel position.
+
+    Parameters
+    ----------
+    image : numpy.ndarray
+        2D image with one peak.
+    peak_coords : tuple of int
+        Initial guess for the peak, as (row, column).
+    search_radius : int
+        Upper bound for the fitted position, in pixels.
+    sigma : tuple of float, optional
+        Fixed widths (sigma_x, sigma_y), allowed to vary by 10%.
+
+    Returns
+    -------
+    raw_shift : tuple of float
+        Peak position (x, y). NaN if the image is flat.
+    fitted_gauss : numpy.ndarray or None
+        Fitted Gaussian, same shape as ``image``.
+    sigmas : tuple of float or None
+        Fitted widths (sigma_x, sigma_y).
+    """
     if image[tuple(peak_coords)] < 0:
         image = image - image.min()
     if image.min() == image.max():
@@ -129,6 +196,20 @@ def find_2d_gaussian_peak(image,        # array : initially aligned data from to
     return raw_shift, fitted_gauss, sigmas
 
 def get_2d_gaussian(xy, x0, y0, amp, sigma_x, sigma_y, background):
+    """2D Gaussian plus a constant background, flattened for ``curve_fit``.
+
+    Parameters
+    ----------
+    xy : tuple of numpy.ndarray
+        Coordinate grids (x, y).
+    x0, y0, amp, sigma_x, sigma_y, background : float
+        Gaussian parameters.
+
+    Returns
+    -------
+    numpy.ndarray
+        The values at all coordinates, as a 1D array.
+    """
     x, y = xy
     g_2d = amp * np.exp(
         -(((x - x0)**2) / (2 * sigma_x**2) + 

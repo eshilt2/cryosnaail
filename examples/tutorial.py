@@ -13,18 +13,18 @@ from cryoet_alignment.io.cryoet_data_portal import Alignment
 
 ### USER INPUTS — edit these as you see fit for your analyis ###
 
-name            = "20230509_CryoProDexSucB_95"
-az_center       = np.array((401, 683, 201))
+name            = "tomo_name"
+az_center       = np.array((0, 0, 0)) # OPTIONAL: needed only if you want to use select_aunps auto select
 radius          = 120
 aunp_diameter_A = 30
 tilt_px_size    = 2.5
 tomo_vox_size   = 10
-output_dir_path = "/nrs/liza/cathy_tomos/ddw/imod_alignments/test/test_cryosnaail_package/"
-tilt_path       = "/groups/liza/temp_for_transfer/potential_tomos_for_pub/20230509_CryoProDexSucB_95/patch_tracking/20230509_CryoProDexSucB_95.mrc"
-aln_path        = "/groups/liza/temp_for_transfer/potential_tomos_for_pub/20230509_CryoProDexSucB_95/patch_tracking/20230509_CryoProDexSucB_95"
-tomo_path       = "/groups/liza/temp_for_transfer/potential_tomos_for_pub/20230509_CryoProDexSucB_95/patch_tracking/20230509_CryoProDexSucB_95_full_rec_BP_3DCTF_BIN4.mrc"
-aunp_picks_path = "/groups/liza/temp_for_transfer/potential_tomos_for_pub/20230509_CryoProDexSucB_95/patch_tracking/aunps/aunps_picked.star"
-tilt_com_path   = "/groups/liza/temp_for_transfer/potential_tomos_for_pub/20230509_CryoProDexSucB_95/patch_tracking/tilt.com"
+output_dir_path = "/path/to/output_directory/"
+tilt_path       = "/path/to/tilt_series.mrc"
+aln_path        = "/path/to/alignment/tomogram_name"  # alignment file path without its extension
+tomo_path       = "/path/to/tomogram.mrc"
+aunp_picks_path = "/path/to/aunps_picked.star" # OPTIONAL: needed only if providing your own picks
+tilt_com_path   = "/path/to/tilt.com"
 #
 
 
@@ -109,7 +109,7 @@ rev_conv_coords = np.stack((z, y, x.astype(int)), axis=1)
 cryosnaail.make_tomo_IMOD_model(rev_conv_coords, output_dir_path + 'tilt')
 base_img, circle_img = cryosnaail.make_model_layer_components(tilt, aretomo3_alignment, aunp_radius, final_coords)
 
-conv_image, rev_conv_coords_test = cryosnaail.fourier_conv_gpu(circle_img, base_img, True)
+conv_image, rev_conv_coords_test = cryosnaail.fourier_conv(circle_img, base_img, True)
 
 print('made model')
 
@@ -161,6 +161,3 @@ df = pd.DataFrame([{
 }])
 
 df.to_csv(output_dir_path + name + "_results.csv", index=False)
-
-cryosnaail.reconstruction('/nrs/liza/AreTomo3/AreTomo3', output_dir_path, '.mrc', serial = 1, wbp = 1, flipvol = 1, volz = 1500, atbin = 4, gpu =0, cs = 0.01)
-

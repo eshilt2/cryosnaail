@@ -6,15 +6,16 @@ import imodmodel
 
 def make_tomo_IMOD_model(
     selected_points,        # array, df, tensor : points to be converted
-    path_and_name         #  
+    path_and_name         #
 ):
-    """
-    selected_points can be:
-        - pandas DataFrame
-        - numpy array
-        - torch tensor
+    """Write 3D points to an IMOD model file as a single contour.
 
-    Expected coordinates in first 3 columns: x,y,z
+    Parameters
+    ----------
+    selected_points : pandas.DataFrame, numpy.ndarray or torch.Tensor
+        Points, shape (N, 3) or wider, with x, y, z in the first three columns. A DataFrame can instead use columns ``x``, ``y`` and ``z``.
+    path_and_name : str
+        Output path without extension. Writes ``{path_and_name}_imodmodel.mod``.
     """
     if isinstance(selected_points, pd.DataFrame):
         df = selected_points.copy()

@@ -1,0 +1,38 @@
+site_name: cryosnaail
+site_url: https://eshilt2.github.io/cryosnaail
+repo_url: https://github.com/eshilt2/cryosnaail
+edit_uri: edit/docs/docs/
+
+nav:
+  - Overview: index.md
+  - API reference: api.md
+  - Troubleshooting: troubleshooting.md
+
+theme:
+  name: material
+  logo: assets/logo.png
+  favicon: assets/logo.png
+  features:
+    - navigation.instant
+    - search.highlight
+    - search.suggest
+    - content.code.copy
+
+markdown_extensions:
+  - admonition
+  - tables
+  - attr_list
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: numpy
+            show_root_heading: true
+            show_source: false

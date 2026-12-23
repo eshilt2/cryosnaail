@@ -15,6 +15,26 @@ def align_to_tilt_series(tomo_shape,        # tuple : shape of tomogram array
                          bin,               # flt   : binning used in original aretomo3 tomogram reconstruction
                          aretomo3_alignment # class : alignment file created by aretomo3 when aligning tomogram
                          ):
+    """Project 3D AuNP positions into every tilt image using the alignment.
+
+    Parameters
+    ----------
+    tomo_shape : tuple of int
+        Tomogram shape (z, y, x).
+    tilt_shape : tuple of int
+        Tilt series shape (number of tilts, y, x).
+    peak_coords_OI : numpy.ndarray
+        AuNP positions, shape (N, 3), as (x, y, z).
+    bin : float
+        Tomogram voxel size divided by tilt pixel size.
+    aretomo3_alignment : cryoet_alignment.io.aretomo3.AreTomo3ALN
+        Alignment of the tilt series.
+
+    Returns
+    -------
+    numpy.ndarray
+        Projected positions, shape (number of tilts * N, 3), as (x, y, tilt index), ordered tilt by tilt.
+    """
     # move tomogram AU points' origin to (0,0,0)
     # NOTE: must be the true geometric center (N-1)/2, not N//2 -- IMOD's tilt
     # program centers its reconstructed volume there, not at N//2 (verified
@@ -51,6 +71,18 @@ def align_to_tilt_series(tomo_shape,        # tuple : shape of tomogram array
 
 def make_circle(conv_radius     # int : radius in pixels of circle
                 ):
+    """Make a filled circle kernel.
+
+    Parameters
+    ----------
+    conv_radius : int
+        Radius in pixels.
+
+    Returns
+    -------
+    numpy.ndarray
+        Array of shape (2 * conv_radius, 2 * conv_radius), 1 inside the circle and 0 outside.
+    """
     # creating circle array
     circle_img = np.zeros([conv_radius*2, conv_radius*2])
     center_point = (conv_radius, conv_radius)
@@ -66,7 +98,26 @@ def make_model_layer_components(tilt,               # array : tilt series array
                                 conv_radius,        # int   : radius of sphere/circle
                                 final_coords,       # array : coordinates of points
                                 ):
-    
+    """Make the model layer: a point image for each tilt, and a circle kernel.
+
+    Parameters
+    ----------
+    tilt : numpy.ndarray
+        Tilt series, shape (number of tilts, y, x). Only its shape and dtype are used.
+    aln : object
+        Unused.
+    conv_radius : int
+        AuNP radius in tilt pixels.
+    final_coords : numpy.ndarray
+        Projected positions, shape (M, 3), as (x, y, tilt index), from [`align_to_tilt_series`][cryosnaail.align_to_tilt_series].
+
+    Returns
+    -------
+    base_img : numpy.ndarray
+        Point image, same shape and dtype as ``tilt``.
+    shape_img : numpy.ndarray
+        Circle kernel.
+    """
     base_img = np.zeros_like(tilt)
     
     shape_img = make_circle(conv_radius)
@@ -82,20 +133,9 @@ def make_model_layer_components(tilt,               # array : tilt series array
 
 
 def pad_kernel_to_shape(kernel_img, target_shape):
-    """
-    Zero-pad `kernel_img` (assumed even-sized, e.g. from make_circle) up to
-    `target_shape` = (H, W), and return the (roll_y, roll_x) shift that must
-    be applied to a convolution result computed with this padded kernel in
-    order to exactly re-center it on the original input coordinates.
+    """Zero-pad a kernel to ``target_shape`` (H, W).
 
-    Padding an even-sized kernel into an axis of odd length is inherently
-    asymmetric (the two pad amounts differ by one pixel: `ph // 2` vs
-    `ph - ph // 2`), which shifts the kernel's effective center by one extra
-    pixel compared to the even-length case. A single hard-coded roll
-    (e.g. always -1) only corrects the even case and leaves a residual
-    1-pixel error whenever H or W is odd. Returning a roll that depends on
-    the parity of each axis keeps the net correction consistent regardless
-    of image shape.
+    Returns the padded kernel and the (roll_y, roll_x) shift that re-centers a convolution computed with it.
     """
     H, W = target_shape
     kh, kw = kernel_img.shape
@@ -110,22 +150,34 @@ def pad_kernel_to_shape(kernel_img, target_shape):
     return kernel_img, (roll_y, roll_x)
 
 
-def fourier_conv_fixed(circle_img, base_img, model=False, use_cpu=False):
-    """
-    Convolve circle_img with each Z-slice of base_img via FFT, using
-    pad_kernel_to_shape so the result is correctly centered whether
-    base_img's H/W are even or odd (see pad_kernel_to_shape / the old
-    fourier_conv_cpu / fourier_conv_gpu, which always assumed even).
+def fourier_conv(circle_img, base_img, model=False, use_cpu=False):
+    """Convolve a kernel with every image of a stack using FFTs.
 
-    Runs on GPU via torch when available. Pass use_cpu=True to force the
-    plain numpy implementation instead; it's also used automatically as a
-    fallback if the torch path raises at runtime (e.g. a CUDA error).
+    Uses PyTorch (on the GPU if available) and falls back to NumPy on the CPU if that fails. Works for even and odd image sizes.
+
+    Parameters
+    ----------
+    circle_img : numpy.ndarray
+        2D kernel.
+    base_img : numpy.ndarray
+        Image stack, shape (Z, H, W).
+    model : bool, default False
+        If True, also return the coordinates where the result is at least 1.
+    use_cpu : bool, default False
+        Use the NumPy implementation only.
+
+    Returns
+    -------
+    conv_image : numpy.ndarray
+        Convolved stack, shape (Z, H, W).
+    rev_conv_coords : list
+        ``[x, y, z]`` coordinates where ``conv_image >= 1``. Empty if ``model`` is False.
     """
     if not use_cpu:
         try:
             return _fourier_conv_torch(circle_img, base_img, model)
         except RuntimeError as exc:
-            print(f"fourier_conv_fixed: GPU path failed ({exc}); falling back to CPU")
+            print(f"fourier_conv: GPU path failed ({exc}); falling back to CPU")
     return _fourier_conv_numpy(circle_img, base_img, model)
 
 
@@ -186,16 +238,23 @@ def _fourier_conv_torch(circle_img, base_img, model=False):
 
 
 def fourier_conv_cpu(circle_img, base_img, model=False):
-    """
-    Convolve circle_img with each Z-slice of base_img via FFT.
-    
-    Args:
-        circle_img : 2D array  — the kernel (circle)
-        base_img   : 3D array  — (Z, H, W) volume with peaks
-        model      : bool      — if True, also return coordinate list
-    Returns:
-        conv_image     : 3D convolved volume
-        rev_conv_coords: list of [x, y, z] coords where result >= 1 (if model=True)
+    """Convolve a kernel with every image of a stack using NumPy FFTs.
+
+    Parameters
+    ----------
+    circle_img : numpy.ndarray
+        2D kernel.
+    base_img : numpy.ndarray
+        Image stack, shape (Z, H, W).
+    model : bool, default False
+        If True, also return the coordinates where the result is at least 1.
+
+    Returns
+    -------
+    conv_image : numpy.ndarray
+        Convolved stack, shape (Z, H, W).
+    rev_conv_coords : list
+        ``[x, y, z]`` coordinates where ``conv_image >= 1``. Empty if ``model`` is False.
     """
     H, W = base_img.shape[1], base_img.shape[2]
 
@@ -232,6 +291,24 @@ def fourier_conv_cpu(circle_img, base_img, model=False):
 
 
 def fourier_conv_gpu(circle_img, base_img, model=False):
+    """Convolve a kernel with every image of a stack using PyTorch FFTs (on the GPU if CUDA is available).
+
+    Parameters
+    ----------
+    circle_img : numpy.ndarray
+        2D kernel.
+    base_img : numpy.ndarray
+        Image stack, shape (Z, H, W).
+    model : bool, default False
+        If True, also return the coordinates where the result is at least 1.
+
+    Returns
+    -------
+    conv_image : numpy.ndarray
+        Convolved stack, shape (Z, H, W).
+    rev_conv_coords : list
+        ``[x, y, z]`` coordinates where ``conv_image >= 1``. Empty if ``model`` is False.
+    """
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
     # Pad kernel if needed
