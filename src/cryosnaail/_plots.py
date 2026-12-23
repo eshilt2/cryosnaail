@@ -6,6 +6,7 @@ def plot_3d_sigmas(sigmas,
                    tomo_name, 
                    outdir      #str : path to outdir
                    ):
+        """Older version of [`plot_sigmas`][cryosnaail.plot_sigmas]. Not public."""
         sig_title = ['x','y','z']
         fig, axs = plt.subplots(1,3, sharex=True, sharey=True) 
         sigmas = np.array(sigmas)
@@ -17,6 +18,26 @@ def plot_3d_sigmas(sigmas,
         plt.savefig(f"{outdir}/selected_aunp_sigma_distribution.png", dpi = 300)
 
 def plot_xcorrs(saved_cropped_phase, shift, search_radius, tomogram_name, save_dir):
+    """Plot the cross-correlation window of every tilt in a grid and save it.
+
+    Parameters
+    ----------
+    saved_cropped_phase : numpy.ndarray
+        Correlation windows, shape (N, 2 * search_radius, 2 * search_radius), from [`xcorr_gpu`][cryosnaail.xcorr_gpu] or [`xcorr_cpu`][cryosnaail.xcorr_cpu].
+    shift : numpy.ndarray
+        Peak offsets, shape (N, 2), from the same function.
+    search_radius : int
+        The search radius used to compute the windows.
+    tomogram_name : str
+        Figure title.
+    save_dir : str
+        Path of the image file to write (not a directory).
+
+    Returns
+    -------
+    matplotlib.figure.Figure
+        The figure.
+    """
     fig, axs = plt.subplots(math.ceil(np.sqrt(saved_cropped_phase.shape[0])), math.ceil(np.sqrt(saved_cropped_phase.shape[0])), figsize=(10, 10))
     axs = axs.ravel()
     for i, cross in enumerate(saved_cropped_phase):
@@ -33,16 +54,32 @@ def plot_xcorrs(saved_cropped_phase, shift, search_radius, tomogram_name, save_d
     for i in range(len(saved_cropped_phase), len(axs)):
         axs[i].set_visible(False)
     plt.savefig(save_dir, dpi=300)
+    plt.close()
     return fig
 
 
 
-def plot_3d_sigmas_test(
+def plot_sigmas(
     sigmas,
     tomo_name,
     outdir,
     discarded_sigmas=None
 ):
+    """Plot the fitted sigmas as violin plots, with discarded picks overlaid.
+
+    Saves ``selected_aunp_sigma_distribution.png`` in ``outdir``.
+
+    Parameters
+    ----------
+    sigmas : array_like
+        Sigmas of the kept picks, shape (N, 3), as (x, y, z).
+    tomo_name : str
+        Tomogram name, shown in the title.
+    outdir : str
+        Existing output directory.
+    discarded_sigmas : array_like, optional
+        Sigmas of the discarded picks, shape (K, 3).
+    """
     sig_title = ['x', 'y', 'z']
 
     fig, axs = plt.subplots(1, 3, sharex=True, sharey=True, figsize=(9, 4))

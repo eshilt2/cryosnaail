@@ -8,7 +8,26 @@ def select_aunps(
     center=None,
     radius=None,
 ):
+    """Pick candidate AuNPs as local maxima of an inverted tomogram.
 
+    Parameters
+    ----------
+    inverted_tomo : numpy.ndarray or torch.Tensor
+        Tomogram with inverted contrast (AuNPs bright), shape (z, y, x).
+    rel_threshold : float
+        Minimum peak intensity as a fraction of the maximum, between 0 and 1.
+    border_cutoff : tuple of int, default (70, 50, 50)
+        Voxels to exclude at the border, as (z, y, x).
+    center : sequence of float, optional
+        (x, y, z) center of the region to keep.
+    radius : int, optional
+        Half-width in voxels of the region in x and y. Needed with ``center``.
+
+    Returns
+    -------
+    numpy.ndarray or torch.Tensor
+        Peaks, shape (N, 3), as (x, y, z). A tensor if ``center`` is given.
+    """
     if torch.is_tensor(inverted_tomo):
         inverted_tomo = inverted_tomo.cpu().numpy()
     peaks = peak_local_max(
