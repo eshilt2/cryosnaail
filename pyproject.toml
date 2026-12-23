@@ -1,8 +1,10 @@
 [project]
 name = "cryosnaail"
 version = "0.1.0"
-description = "Add your description here"
+description = "Focused cryo-ET tilt-series alignment refinement using gold nanoparticles (AuNPs) as fiducials"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "eshilt2", email = "elizaveta.shiltseva@gmail.com" }
 ]
